@@ -136,6 +136,54 @@ footer{font-size:13px;color:var(--mute)}
 </style>
 </head>
 <body>
+
+<style id="gate-css">
+#login-gate{position:fixed;inset:0;z-index:99999;background:#0f1216;color:#e8eaed;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',system-ui,sans-serif}
+#login-gate .card{background:#171b21;border:1px solid #2a2f37;border-radius:16px;padding:38px 34px;width:360px;max-width:90vw;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#login-gate h1{font-size:21px;margin:0 0 4px}
+#login-gate p.s{color:#9aa0a8;font-size:13px;margin:0 0 20px}
+#login-gate label{display:block;font-size:12px;color:#c3c8cf;margin:14px 0 6px;letter-spacing:.3px}
+#login-gate input{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:9px;border:1px solid #2f353d;background:#0f1216;color:#e8eaed;font-size:15px}
+#login-gate input:focus{outline:2px solid #e85d9c;border-color:transparent}
+#login-gate button{width:100%;margin-top:20px;padding:12px;border:0;border-radius:9px;background:#e85d9c;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+#login-gate .err{display:none;color:#ff8a8a;font-size:13px;margin-top:12px}
+#login-gate .hint{color:#6b7280;font-size:11px;margin-top:18px;line-height:1.5}
+body.role-guest #tabs a[href="#upload"]{display:none}
+</style>
+<div id="login-gate">
+  <form class="card" id="login-form" autocomplete="off">
+    <h1>SCADA Risk Database</h1>
+    <p class="s">Purdue &times; FM Global &middot; sign in to continue</p>
+    <label for="lg-user">Username</label>
+    <input id="lg-user" type="text" placeholder="admin or guest" autocapitalize="none" spellcheck="false">
+    <label for="lg-pass">Password</label>
+    <input id="lg-pass" type="password">
+    <button type="submit">Sign in</button>
+    <div class="err" id="lg-err">Wrong username or password.</div>
+    <div class="hint">Guest: view, filter and export. Admin: also add data (saved in your browser only).</div>
+  </form>
+</div>
+<script>
+(function(){
+  var AUTH={admin:{pw:'purdue-admin',role:'admin'},guest:{pw:'fm-guest',role:'guest'}};
+  var LS=function(k){try{return JSON.parse(localStorage.getItem('fmdb_'+k)||'[]')}catch(e){return[]}};
+  var SV=function(k,a){localStorage.setItem('fmdb_'+k,JSON.stringify(a))};
+  window.__LOCAL_DB__=true;
+  window.claude={use:function(n){return Promise.resolve(n==='db'?{collection:function(c){return{get:function(){return Promise.resolve({docs:LS(c).map(function(o){return{data:function(){return o}}})})},add:function(r){var a=LS(c);a.push(r);SV(c,a);return Promise.resolve()}}}}:null)}};
+  function grant(role){window.__ROLE__=role;document.body.classList.add('role-'+role);var g=document.getElementById('login-gate');if(g)g.remove();}
+  var saved=sessionStorage.getItem('fmdb_role');
+  if(saved){grant(saved);return;}
+  var f=document.getElementById('login-form');
+  f.addEventListener('submit',function(e){e.preventDefault();
+    var u=(document.getElementById('lg-user').value||'').trim().toLowerCase();
+    var p=document.getElementById('lg-pass').value||'';
+    var a=AUTH[u];
+    if(a&&p===a.pw){sessionStorage.setItem('fmdb_role',a.role);grant(a.role);}
+    else{document.getElementById('lg-err').style.display='block';}
+  });
+})();
+</script>
+
 <header class="band" style="padding-bottom:12px">
 <div class="wrap">
 <h1>SCADA cyber-physical risk database</h1>
@@ -225,9 +273,9 @@ const SCHEMA={
 };
 function upView(){
  const upc=V.filter(v=>v._up).length,uic=M.incidents.filter(i=>i._up).length;
- const st=!DBREADY?'Connecting to the database…':(DB?'<span class="ok">Database connected — uploads are shared and permanent.</span>':'<span class="err">This hosted copy is read-only — browsing, filtering and export all work. To add to the shared database, use the live version.</span>');
+ const st=!DBREADY?'Connecting…':(DB?'<span class="ok">Signed in as admin — uploaded rows are saved in <b>this browser only</b> (temporary, not shared).</span>':'<span class="err">View-only access.</span>');
  return `<h2>Add data to the source</h2>
- <p class="sub">Upload a CSV (or try a PDF) the client sends. On the live version, uploaded rows save to the shared database for everyone; this hosted copy is read-only. ${st}</p>
+ <p class="sub">Upload a CSV (or try a PDF). On this hosted copy, rows are saved in your own browser only — handy for a quick demo, not shared across people. ${st}</p>
  <div class="ctrl">
  <label>Add to<select id="uptab"><option value="vulnerabilities" ${UPTARGET==='vulnerabilities'?'selected':''}>Vulnerabilities</option><option value="incidents" ${UPTARGET==='incidents'?'selected':''}>Incidents</option></select></label>
  <label>Tag origin<select id="uporg">${ORIGINS.map(o=>`<option ${o===UPORIGIN?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
@@ -297,6 +345,7 @@ function renderMap(){
 }
 async function saveRows(){
  if(!PARSED)return;
+ if(window.__ROLE__!=='admin'){upstatus('Guests can view and export only. Sign in as admin to add data.','err');return;}
  if(!DB){upstatus('This is the read-only hosted copy — use the live version to save data to the shared database.','err');return;}
  const map={};document.querySelectorAll('#upmap select[data-f]').forEach(s=>{map[s.dataset.f]=+s.value;});
  const schema=SCHEMA[UPTARGET];const reqf=schema.filter(f=>f[2]).map(f=>f[0]);
@@ -310,7 +359,7 @@ async function saveRows(){
   try{await coll.add(rec);}catch(e){upstatus('Stopped after '+done+' rows: '+e.message,'err');btn.disabled=false;break;}
   if(UPTARGET==='vulnerabilities')V.push(rec);else M.incidents.push(rec);done++;if(done%10===0)upstatus('Saved '+done+' of '+list.length+'…');}
  M.counts.vulnerability=V.length;M.counts.incident=M.incidents.length;
- upstatus('Added '+done+' rows to the shared database. They now show in the '+UPTARGET+' tab'+(objs.length>LIMIT?' (first '+LIMIT+' of '+objs.length+'; upload the rest in batches)':'')+'.','ok');
+ upstatus('Added '+done+' rows (saved in this browser). They now show in the '+UPTARGET+' tab'+(objs.length>LIMIT?' (first '+LIMIT+' of '+objs.length+'; upload the rest in batches)':'')+'.','ok');
  if(btn)btn.disabled=false;PARSED=null;const m=document.getElementById('upmap');if(m)m.innerHTML='';head();
 }
 
