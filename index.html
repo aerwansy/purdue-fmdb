@@ -49,6 +49,7 @@ h3{font-size:17px}
 nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:20px}
 nav.tabs a{flex:none;padding:12px 14px;min-height:44px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
 nav.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--pink)}
+nav.tabs a.logout{margin-left:auto;color:var(--mute);border-bottom:3px solid transparent}nav.tabs a.logout:hover{color:var(--ink)}
 .srclist{margin:0 0 4px;padding-left:20px}.srclist li{margin:5px 0;line-height:1.45}
 nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
 .ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
@@ -186,6 +187,7 @@ body.role-guest #tabs a[href="#upload"]{display:none}
     }}});
   }};
   function grant(role){window.__ROLE__=role;document.body.classList.add('role-'+role);var g=document.getElementById('login-gate');if(g)g.remove();}
+  window.fmdbLogout=function(){sessionStorage.removeItem('fmdb_role');location.reload();return false;};
   var saved=sessionStorage.getItem('fmdb_role');
   if(saved){grant(saved);return;}
   var f=document.getElementById('login-form');
@@ -218,7 +220,7 @@ body.role-guest #tabs a[href="#upload"]{display:none}
 <section class="band" style="background:var(--panel);border-block:1px solid var(--line)">
 <div class="wrap">
 <nav class="tabs" id="tabs" aria-label="Explorer views">
-<a href="#nistcat">NIST Categories</a><a href="#matrix">NIST Matrix</a><a href="#incidents">Incidents</a><a href="#lloyds">Lloyd&#39;s</a><a href="#upload">Add data</a><a href="#sources">Sources</a>
+<a href="#nistcat">NIST Categories</a><a href="#matrix">NIST Matrix</a><a href="#incidents">Incidents</a><a href="#lloyds">Lloyd&#39;s</a><a href="#upload">Add data</a><a href="#sources">Sources</a><a href="#" class="logout" onclick="return fmdbLogout()">Log out</a>
 </nav>
 <div id="bar" class="toolbar"></div>
 <div id="view" class="loading">Loading…</div>
