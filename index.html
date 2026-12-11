@@ -489,10 +489,11 @@ return `<h2>Case candidates</h2><p class="sub">The four SCADA/HMI products with 
 }
 
 function srcView(){
-EXPORT={title:'Sources',cols:[{label:'Source',get:s=>s.name},{label:'Origin',get:s=>s.origin},{label:'URL',get:s=>s.url||''}],rows:M.sources};
+const SRC=M.sources.filter(s=>s.status!=='pending'&&s.source_id!==4);
+EXPORT={title:'Sources',cols:[{label:'Source',get:s=>s.name},{label:'Origin',get:s=>s.origin},{label:'URL',get:s=>s.url||''}],rows:SRC};
 const order=['Purdue-generated','Client-recommended','Public reference','Uploaded'];
-const groups=order.filter(o=>M.sources.some(s=>s.origin===o));
-return `<h2>Sources</h2><p class="sub">Where the data comes from, grouped by origin.</p>`+groups.map(o=>`<h3 style="margin:20px 0 8px"><span class="tag ${oc(o)}">${esc(o)}</span></h3><ul class="srclist">`+M.sources.filter(s=>s.origin===o).map(s=>`<li>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(s.name)}</a>`:esc(s.name)}</li>`).join('')+`</ul>`).join('');
+const groups=order.filter(o=>SRC.some(s=>s.origin===o));
+return `<h2>Sources</h2><p class="sub">Where the data comes from, grouped by origin.</p>`+groups.map(o=>`<h3 style="margin:20px 0 8px"><span class="tag ${oc(o)}">${esc(o)}</span></h3><ul class="srclist">`+SRC.filter(s=>s.origin===o).map(s=>`<li>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(s.name)}</a>`:esc(s.name)}</li>`).join('')+`</ul>`).join('');
 }
 function schemaView(){
 return `<h2>Schema</h2><p class="sub">SQLite, 16 tables. The same file builds the database from the CVE sheet, OTCAD, EPRI and Lloyd's.</p><button type="button" id="copy">Copy SQL</button> <span id="copied" class="sub"></span><pre>${esc(M.schema)}</pre>`;
