@@ -220,7 +220,7 @@ body.role-guest #tabs a[href="#upload"]{display:none}
 <section class="band" style="background:var(--panel);border-block:1px solid var(--line)">
 <div class="wrap">
 <nav class="tabs" id="tabs" aria-label="Explorer views">
-<a href="#nistcat">NIST Categories</a><a href="#matrix">NIST Matrix</a><a href="#incidents">Incidents</a><a href="#lloyds">Lloyd&#39;s</a><a href="#upload">Add data</a><a href="#sources">Sources</a><a href="#" class="logout" onclick="return fmdbLogout()">Log out</a>
+<a href="#nistcat">NIST Categories</a><a href="#matrix">NIST Matrix</a><a href="#products">Products</a><a href="#incidents">Incidents</a><a href="#lloyds">Lloyd&#39;s</a><a href="#upload">Add data</a><a href="#sources">Sources</a><a href="#" class="logout" onclick="return fmdbLogout()">Log out</a>
 </nav>
 <div id="bar" class="toolbar"></div>
 <div id="view" class="loading">Loading…</div>
@@ -247,7 +247,7 @@ const srcOrigin=id=>(M.sources.find(s=>s.source_id===id)||{}).origin;
 let EXPORT={title:'',cols:[],rows:[]};
 function setBar(k){
   const bar=document.getElementById('bar');
-  const on=['vulnerabilities','incidents','scenarios','consequences','cases','sources','nistcat','matrix'].includes(k);
+  const on=['vulnerabilities','incidents','scenarios','consequences','cases','sources','nistcat','matrix','products'].includes(k);
   bar.innerHTML=on?'<button type="button" id="xcsv">Export CSV</button><button type="button" id="xpdf">Print / Save as PDF</button>':'';
 }
 function csvCell(v){v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
@@ -399,7 +399,7 @@ const sub=k=>M.incidents.filter(i=>i.source.startsWith(k));
 const cnt=k=>sub(k).length;
 const yr=k=>{const y=sub(k).map(i=>+i.year).filter(Boolean);return Math.min(...y)+'–'+Math.max(...y)};
 const f=[[c.vulnerability,'SCADA CVEs'],[c.advisory,'CISA advisories'],[c.product,'products'],[M.kev,'in CISA KEV'],[c.incident,'OT incidents'],[c.scenario,"Lloyd's scenarios"],[c.consequence,'consequence terms']];
-document.getElementById('figs').innerHTML=f.map(([n,l])=>`<div class="fig1"><b>${fmt(n)}</b><span>${l}</span></div>`).join('');
+document.getElementById('figs').innerHTML=f.map(([n,l])=>{const inner=`<b>${fmt(n)}</b><span>${l}</span>`;return l==='products'?`<a href="#products" class="fig1" style="cursor:pointer;text-decoration:none" title="See the product list">${inner}</a>`:`<div class="fig1">${inner}</div>`;}).join('');
 }
 
 function vulnView(){
@@ -532,6 +532,27 @@ function riskLine(v){
 }
 
 let NF={q:'',cat:[],ot:[],sev:[],cls:[]};
+let PF={q:''};
+function prodView(){
+return `<h2>Products</h2><p class="sub">Every distinct SCADA/ICS product with at least one vulnerability in the dataset, grouped by vendor. The number next to each is how many CVEs affect that product.</p>
+<div class="ctrl"><label>Search<input type="search" id="pq" placeholder="product or vendor" value="${esc(PF.q)}"></label></div>
+<div id="plist"></div>`;
+}
+function prodRows(){
+const q=(PF.q||'').toLowerCase().trim();
+const map={};
+V.forEach(v=>{const vend=(v.vendor||'Unknown').split(',')[0].trim()||'Unknown';(v.products||[]).forEach(p=>{if(!p)return;if(!map[p])map[p]={vendor:vend,cves:new Set()};map[p].cves.add(v.cve);});});
+let rows=Object.keys(map).map(p=>({product:p,vendor:map[p].vendor,cves:map[p].cves.size}));
+rows.sort((a,b)=>a.vendor.localeCompare(b.vendor)||a.product.localeCompare(b.product));
+const shown=q?rows.filter(r=>r.product.toLowerCase().includes(q)||r.vendor.toLowerCase().includes(q)):rows;
+EXPORT={title:'Products',cols:[{label:'Product',get:r=>r.product},{label:'Vendor',get:r=>r.vendor},{label:'CVEs',get:r=>r.cves}],rows:shown};
+const groups={};shown.forEach(r=>{(groups[r.vendor]=groups[r.vendor]||[]).push(r);});
+const vendors=Object.keys(groups).sort();
+let html=`<p class="sub">${shown.length===rows.length?rows.length+' products':shown.length+' of '+rows.length+' products'} · ${vendors.length} vendor${vendors.length===1?'':'s'}</p>`;
+html+=vendors.map(vn=>`<h3 style="margin:18px 0 8px">${esc(vn)} <span class="sub" style="font-weight:400">(${groups[vn].length})</span></h3><div class="scroll"><table class="stack"><thead><tr><th>Product</th><th style="text-align:right">CVEs</th></tr></thead><tbody>${groups[vn].map(r=>`<tr><td data-l="Product">${esc(r.product)}</td><td class="num" data-l="CVEs">${r.cves}</td></tr>`).join('')}</tbody></table></div>`).join('');
+if(!shown.length)html+='<p class="sub">No products match your search.</p>';
+document.getElementById('plist').innerHTML=html;
+}
 const ckitem=(g,val,label)=>`<label class="ckitem"><input type="checkbox" data-nf="${g}" value="${esc(val)}" ${NF[g].includes(val)?'checked':''}>${esc(label)}</label>`;
 const mselTxt=g=>NF[g].length?NF[g].length+' selected':'All';const msel=(g,items)=>`<div class="msel" data-g="${g}"><button type="button" class="msel-btn" data-mselbtn><span class="msel-txt">${mselTxt(g)}</span></button><div class="msel-panel" hidden>${items.map(it=>Array.isArray(it)?ckitem(g,it[0],it[1]):ckitem(g,it,it)).join('')}</div></div>`;
 
@@ -629,15 +650,15 @@ function matrixView(){
  <p class="sub" style="margin-top:8px">Note: 92 CVEs without a CVSS score are not shown in the severity columns. OT rows are mapped from the primary product type; CWE→CSF category is an analysis rule (see the Categories tab).</p>`;
 }
 
-const views={sources:srcView,nistcat:catView,matrix:matrixView,incidents:incView,upload:upView,lloyds:scenView};
+const views={sources:srcView,nistcat:catView,matrix:matrixView,incidents:incView,upload:upView,lloyds:scenView,products:prodView};
 function route(){
 const hash=location.hash.slice(1);
 if(hash.indexOf('detail/')===0){const el=document.getElementById('view');el.classList.remove('loading');el.innerHTML=detailView(decodeURIComponent(hash.slice(7)));document.getElementById('bar').innerHTML='';window.scrollTo(0,0);return;}
 const k=views[hash]?hash:'nistcat';
 document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+k)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
 const el=document.getElementById('view');el.classList.remove('loading');
-if((k==='nistcat'||k==='matrix')&&!V.length){el.innerHTML='<p class="loading" id="prog">Loading 1,368 CVEs…</p>';return}
-el.innerHTML=views[k]();if(k==='vulnerabilities')vulnRows();if(k==='incidents')incRows();if(k==='upload')upInit();if(k==='nistcat')catRows();setBar(k);
+if((k==='nistcat'||k==='matrix'||k==='products')&&!V.length){el.innerHTML='<p class="loading" id="prog">Loading 1,368 CVEs…</p>';return}
+el.innerHTML=views[k]();if(k==='vulnerabilities')vulnRows();if(k==='incidents')incRows();if(k==='upload')upInit();if(k==='nistcat')catRows();if(k==='products')prodRows();setBar(k);
 }
 document.getElementById('view').addEventListener('input',e=>{
 const id=e.target.id;
@@ -645,6 +666,7 @@ if(e.target.matches&&e.target.matches('input[type=checkbox][data-nf]')){const g=
 if(['q','cls','sev','kev','net'].includes(id)){flt[id]=e.target.value;page=0;vulnRows()}
 if(id==='sv'){sv=e.target.value;route()}
 if(id==='iq'){ifl.q=e.target.value;incRows()}if(id==='isrc'){ifl.src=e.target.value;incRows()}if(id==='irel'){ifl.rel=e.target.value;incRows()}if(id==='iatk'){ifl.atk=e.target.value;incRows()}if(id==='ictry'){ifl.ctry=e.target.value;incRows()}if(id==='nq'){NF.q=e.target.value;NPAGE=0;catRows()}
+if(id==='pq'){PF.q=e.target.value;prodRows()}
 });
 document.getElementById('view').addEventListener('click',e=>{
 const t=e.target;
