@@ -49,6 +49,7 @@ h3{font-size:17px}
 nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:20px}
 nav.tabs a{flex:none;padding:12px 14px;min-height:44px;color:var(--mute);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
 nav.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--pink)}
+.srclist{margin:0 0 4px;padding-left:20px}.srclist li{margin:5px 0;line-height:1.45}
 nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
 .ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
 .ctrl label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
@@ -195,7 +196,7 @@ body.role-guest #tabs a[href="#upload"]{display:none}
 <section class="band" style="background:var(--panel);border-block:1px solid var(--line)">
 <div class="wrap">
 <nav class="tabs" id="tabs" aria-label="Explorer views">
-<a href="#nistcat">NIST Categories</a><a href="#matrix">NIST Matrix</a><a href="#incidents">Incidents</a><a href="#upload">Add data</a><a href="#schema">Schema</a><a href="#sources">Sources</a>
+<a href="#nistcat">NIST Categories</a><a href="#matrix">NIST Matrix</a><a href="#incidents">Incidents</a><a href="#lloyds">Lloyd&#39;s</a><a href="#upload">Add data</a><a href="#sources">Sources</a>
 </nav>
 <div id="bar" class="toolbar"></div>
 <div id="view" class="loading">Loading…</div>
@@ -435,7 +436,7 @@ const s=M.scenarios.find(x=>x.scenario_id===sv);
 const L=M.scenario_loss.filter(x=>x.scenario_id===sv).sort((a,b)=>b.loss_usd_m-a.loss_usd_m);
 const name=id=>(M.consequences.find(c=>c.consequence_id===id)||{}).name;const mx=L[0].loss_usd_m;
 EXPORT={title:'Scenario '+sv+' insured loss',cols:[{label:'Coverage',get:l=>name(l.consequence_id)},{label:'Claimant',get:l=>l.claimant_type},{label:'Loss $m',get:l=>l.loss_usd_m}],rows:L};
-return `<h2>Scenarios</h2><p class="sub">Lloyd's Business Blackout (2015) loaded as the template for aggregated, multi-site impact. The selected case will get its own scenario in the same shape.</p>
+return `<h2>Lloyd&#39;s scenarios</h2><p class="sub">Lloyd's Business Blackout (2015) loaded as the template for aggregated, multi-site impact. The selected case will get its own scenario in the same shape.</p>
 <div class="ctrl"><label>Variant<select id="sv">${M.scenarios.map(x=>`<option value="${esc(x.scenario_id)}" ${x.scenario_id===sv?'selected':''}>${esc(x.variant)}</option>`).join('')}</select></label></div>
 <div class="grid2"><div class="card"><h3>Insured loss by coverage, $m</h3><p class="sub" style="margin:4px 0 14px">Generator property damage (pink) is the trigger but a small share; business interruption dominates.</p>
 <div class="bars">${L.map(l=>`<div class="bar"><span title="${esc(l.claimant_type)}">${esc(name(l.consequence_id))}<div class="sub">${esc(l.claimant_type)}</div></span><i class="${l.consequence_id==='LL-PD'?'dmg':''}" style="width:${Math.max(.6,l.loss_usd_m/mx*100)}%"></i><span class="v">${fmt(l.loss_usd_m)}</span></div>`).join('')}</div></div>
@@ -463,11 +464,11 @@ return `<h2>Case candidates</h2><p class="sub">The four SCADA/HMI products with 
 }
 
 function srcView(){
-EXPORT={title:'Sources',cols:[{label:'Id',get:s=>s.source_id},{label:'Source',get:s=>s.name},{label:'Origin',get:s=>s.origin},{label:'Status',get:s=>s.status},{label:'Notes',get:s=>s.notes},{label:'URL',get:s=>s.url||''}],rows:M.sources};
-return `<h2>Sources</h2><p class="sub">Every record carries a source id; each source is tagged by origin.</p><div class="scroll"><table class="stack"><thead><tr><th>Id</th><th>Source</th><th>Origin</th><th>Status</th><th>Notes</th></tr></thead><tbody>
-${M.sources.map(s=>`<tr><td class="num" data-l="Id">${s.source_id}</td><td data-l="Source">${s.url?`<a href="${esc(s.url)}" style="color:inherit">${esc(s.name)}</a>`:esc(s.name)}</td><td data-l="Origin"><span class="tag ${oc(s.origin)}">${esc(s.origin)}</span></td><td data-l="Status">${esc(s.status)}</td><td data-l="Notes" class="sub">${esc(s.notes)}</td></tr>`).join('')}</tbody></table></div>`;
+EXPORT={title:'Sources',cols:[{label:'Source',get:s=>s.name},{label:'Origin',get:s=>s.origin},{label:'URL',get:s=>s.url||''}],rows:M.sources};
+const order=['Purdue-generated','Client-recommended','Public reference','Uploaded'];
+const groups=order.filter(o=>M.sources.some(s=>s.origin===o));
+return `<h2>Sources</h2><p class="sub">Where the data comes from, grouped by origin.</p>`+groups.map(o=>`<h3 style="margin:20px 0 8px"><span class="tag ${oc(o)}">${esc(o)}</span></h3><ul class="srclist">`+M.sources.filter(s=>s.origin===o).map(s=>`<li>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(s.name)}</a>`:esc(s.name)}</li>`).join('')+`</ul>`).join('');
 }
-
 function schemaView(){
 return `<h2>Schema</h2><p class="sub">SQLite, 16 tables. The same file builds the database from the CVE sheet, OTCAD, EPRI and Lloyd's.</p><button type="button" id="copy">Copy SQL</button> <span id="copied" class="sub"></span><pre>${esc(M.schema)}</pre>`;
 }
@@ -601,7 +602,7 @@ function matrixView(){
  <p class="sub" style="margin-top:8px">Note: 92 CVEs without a CVSS score are not shown in the severity columns. OT rows are mapped from the primary product type; CWE→CSF category is an analysis rule (see the Categories tab).</p>`;
 }
 
-const views={sources:srcView,nistcat:catView,matrix:matrixView,incidents:incView,upload:upView,schema:schemaView};
+const views={sources:srcView,nistcat:catView,matrix:matrixView,incidents:incView,upload:upView,lloyds:scenView};
 function route(){
 const hash=location.hash.slice(1);
 if(hash.indexOf('detail/')===0){const el=document.getElementById('view');el.classList.remove('loading');el.innerHTML=detailView(decodeURIComponent(hash.slice(7)));document.getElementById('bar').innerHTML='';window.scrollTo(0,0);return;}
